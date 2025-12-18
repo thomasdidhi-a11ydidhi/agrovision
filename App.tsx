@@ -59,7 +59,7 @@ function App() {
             <div className="bg-emerald-600 p-2 rounded-lg text-white">
               <Leaf size={20} fill="currentColor" />
             </div>
-            <h1 className="text-xl font-bold tracking-tight text-emerald-950">AgroVision</h1>
+            <h1 className="text-xl font-bold tracking-tight text-emerald-950">CropLens</h1>
           </div>
           {location && (
             <div className="flex items-center gap-1 text-xs text-stone-400 bg-stone-100 px-2 py-1 rounded-full">

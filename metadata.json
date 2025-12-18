@@ -1,5 +1,5 @@
 {
-  "name": "AgroVision",
+  "name": "CropLens",
   "description": "Smart crop recommendations based on visual soil analysis and geolocation using AI.",
   "requestFramePermissions": [
     "camera",
