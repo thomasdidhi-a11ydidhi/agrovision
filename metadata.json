@@ -1,0 +1,9 @@
+{
+  "name": "AgroVision",
+  "description": "Smart crop recommendations based on visual soil analysis and geolocation using AI.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ]
+}
