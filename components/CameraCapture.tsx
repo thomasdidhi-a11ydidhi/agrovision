@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
-import { RefreshCw, X, Camera as CameraIcon, AlertCircle } from 'lucide-react';
+import { RefreshCw, X, AlertCircle } from 'lucide-react';
 
 interface CameraCaptureProps {
   onCapture: (imageBase64: string) => void;
@@ -30,7 +30,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onClose
     stopCamera();
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setError("Your browser doesn't support camera access or you're not on a secure (HTTPS) connection.");
+      setError("Camera access is not supported by your browser or requires a secure HTTPS connection.");
       setIsInitializing(false);
       return;
     }
@@ -39,8 +39,8 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onClose
       const constraints: MediaStreamConstraints = {
         video: { 
           facingMode: { ideal: facingMode },
-          width: { ideal: 1280 },
-          height: { ideal: 720 }
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
         }
       };
 
@@ -49,23 +49,20 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onClose
 
       if (videoRef.current) {
         videoRef.current.srcObject = newStream;
-        // On mobile, play() must be handled carefully
         try {
           await videoRef.current.play();
         } catch (playErr) {
           console.error("Video play failed:", playErr);
-          // If auto-play fails, we might need a user gesture, 
-          // but since this is inside a component mounted via click, it usually works.
         }
       }
     } catch (err: any) {
       console.error("Error accessing camera:", err);
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-        setError("Camera permission was denied. Please allow camera access in your browser settings and try again.");
+        setError("Camera permission denied. Please enable access in your browser settings.");
       } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
         setError("No camera found on this device.");
       } else {
-        setError("Could not start the camera. Please ensure no other app is using it.");
+        setError("Unable to start camera. Please check if another app is using it.");
       }
     } finally {
       setIsInitializing(false);
@@ -92,7 +89,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onClose
           ctx.scale(-1, 1);
         }
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
         const base64 = dataUrl.split(',')[1];
         onCapture(base64);
       }
@@ -108,21 +105,21 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onClose
       <div className="relative flex-1 bg-black overflow-hidden flex items-center justify-center">
         {isInitializing && !error && (
           <div className="absolute inset-0 flex flex-col items-center justify-center text-white gap-4">
-            <RefreshCw className="w-8 h-8 animate-spin text-emerald-500" />
-            <p className="text-sm font-medium">Opening lens...</p>
+            <RefreshCw className="w-10 h-10 animate-spin text-emerald-500" />
+            <p className="text-sm font-medium">Calibrating Lens...</p>
           </div>
         )}
 
         {error ? (
           <div className="text-white p-6 text-center max-w-sm">
-            <div className="bg-red-500/10 border border-red-500/30 p-6 rounded-3xl mb-6">
-              <AlertCircle size={40} className="mx-auto mb-4 text-red-400" />
-              <h4 className="text-lg font-bold mb-2">Camera Error</h4>
+            <div className="bg-red-500/10 border border-red-500/30 p-8 rounded-3xl mb-6">
+              <AlertCircle size={48} className="mx-auto mb-4 text-red-400" />
+              <h4 className="text-xl font-bold mb-2">Camera Error</h4>
               <p className="text-sm text-red-100/70">{error}</p>
             </div>
             <button 
               onClick={onClose}
-              className="px-8 py-3 bg-white text-black rounded-2xl font-bold shadow-lg active:scale-95 transition"
+              className="px-10 py-4 bg-white text-black rounded-2xl font-bold shadow-lg active:scale-95 transition"
             >
               Go Back
             </button>
@@ -133,7 +130,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onClose
             autoPlay 
             playsInline 
             muted 
-            className={`w-full h-full object-cover transition-opacity duration-500 ${isInitializing ? 'opacity-0' : 'opacity-100'}`}
+            className={`w-full h-full object-cover transition-opacity duration-700 ${isInitializing ? 'opacity-0' : 'opacity-100'}`}
           />
         )}
         
@@ -145,11 +142,11 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onClose
         </button>
       </div>
 
-      <div className="h-40 bg-zinc-950 flex items-center justify-around px-10 pb-10 pt-4">
+      <div className="h-44 bg-zinc-950 flex items-center justify-around px-10 pb-12 pt-4">
         <button 
           onClick={toggleCamera}
           disabled={isInitializing || !!error}
-          className="p-4 bg-zinc-800/80 backdrop-blur-sm rounded-full text-white active:scale-90 transition disabled:opacity-30"
+          className="p-5 bg-zinc-800/80 backdrop-blur-sm rounded-full text-white active:scale-90 transition disabled:opacity-20"
           title="Switch Camera"
         >
           <RefreshCw size={28} />
@@ -158,12 +155,12 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onClose
         <button 
           onClick={handleCapture}
           disabled={isInitializing || !!error}
-          className="w-24 h-24 rounded-full border-4 border-white bg-white/10 flex items-center justify-center active:scale-90 transition disabled:opacity-30 group shadow-2xl"
+          className="w-24 h-24 rounded-full border-4 border-white bg-white/10 flex items-center justify-center active:scale-90 transition disabled:opacity-20 group"
         >
-          <div className="w-20 h-20 bg-white rounded-full group-hover:scale-95 transition-transform" />
+          <div className="w-20 h-20 bg-white rounded-full group-hover:scale-95 transition-transform shadow-2xl" />
         </button>
         
-        <div className="w-16" /> {/* Spacer for UI balance */}
+        <div className="w-16" /> {/* Spacer for symmetry */}
       </div>
 
       <canvas ref={canvasRef} className="hidden" />
