@@ -9,6 +9,8 @@ export interface CropRecommendation {
 }
 
 export interface AnalysisResult {
+  soilDetected: boolean;
+  detectionContext: 'soil' | 'human' | 'indoor_concrete' | 'other';
   soilType: string;
   soilCondition: string;
   climateContext: string;

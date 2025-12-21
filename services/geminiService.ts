@@ -12,19 +12,24 @@ export const analyzeFarmImage = async (
       : "Location data not available (infer from visual cues if possible).";
 
     const prompt = `
-      You are an expert agronomist. Analyze this image of a farm field or soil sample.
-      Consider the visual soil texture, color, vegetation, and the provided location data: ${locationString}.
+      You are an expert agronomist. Analyze this image to identify the environment.
       
-      Determine the likely soil type (e.g., Loam, Clay, Sandy, Silt) and its condition.
-      Based on this analysis and the implied climate of the location, recommend 3-4 optimal crops to plant.
+      STEP 1: Identify what is in the image.
+      - If there are humans, people, or characters prominently featured and no clear soil/field, set "detectionContext" to 'human' and "soilDetected" to false.
+      - If the environment is indoor, a balcony, has concrete floors, or looks like an urban setting without natural earth, set "detectionContext" to 'indoor_concrete' and "soilDetected" to false.
+      - If it is a field, garden, or has clear soil, set "detectionContext" to 'soil' and "soilDetected" to true.
+      - Otherwise, set "detectionContext" to 'other' and "soilDetected" to false.
+
+      STEP 2: Provide recommendations based on detection:
+      - If "soilDetected" is true: Suggest 3-4 crops for outdoor field planting.
+      - If "detectionContext" is 'indoor_concrete': DO NOT give up. Instead, recommend 3-4 plants suitable for indoor growth or container gardening (like herbs, succulents, or balcony-friendly vegetables).
+      - If "detectionContext" is 'human': Do not provide recommendations.
+
+      STEP 3: For any recommendations (soil or indoor), provide "How to Grow" steps.
       
-      For each crop, provide a detailed "How to Grow" guide (cultivationSteps) covering:
-      1. Soil preparation
-      2. Sowing/Planting depth
-      3. Irrigation needs
-      4. Key maintenance tip (e.g., fertilizing or pest control)
+      Location: ${locationString}.
       
-      Return the response in strictly valid JSON format matching the schema.
+      Return strictly valid JSON.
     `;
 
     const response = await ai.models.generateContent({
@@ -47,31 +52,32 @@ export const analyzeFarmImage = async (
         responseSchema: {
           type: Type.OBJECT,
           properties: {
-            soilType: { type: Type.STRING, description: "Identified soil type" },
-            soilCondition: { type: Type.STRING, description: "Brief description of soil health and moisture" },
-            climateContext: { type: Type.STRING, description: "Inferred climate context based on location or visual cues" },
+            soilDetected: { type: Type.BOOLEAN },
+            detectionContext: { type: Type.STRING, enum: ['soil', 'human', 'indoor_concrete', 'other'] },
+            soilType: { type: Type.STRING },
+            soilCondition: { type: Type.STRING },
+            climateContext: { type: Type.STRING },
             recommendations: {
               type: Type.ARRAY,
               items: {
                 type: Type.OBJECT,
                 properties: {
                   name: { type: Type.STRING },
-                  reason: { type: Type.STRING, description: "Why this crop is good for this specific soil/location" },
+                  reason: { type: Type.STRING },
                   plantingSeason: { type: Type.STRING },
                   waterRequirement: { type: Type.STRING, enum: ["Low", "Medium", "High"] },
                   difficulty: { type: Type.STRING, enum: ["Easy", "Moderate", "Expert"] },
-                  estimatedYield: { type: Type.STRING, description: "Qualitative estimate" },
+                  estimatedYield: { type: Type.STRING },
                   cultivationSteps: {
                     type: Type.ARRAY,
                     items: { type: Type.STRING },
-                    description: "Step-by-step instructions on how to make it grow"
                   }
                 },
                 required: ["name", "reason", "plantingSeason", "waterRequirement", "difficulty", "estimatedYield", "cultivationSteps"]
               },
             },
           },
-          required: ["soilType", "soilCondition", "climateContext", "recommendations"],
+          required: ["soilDetected", "detectionContext", "soilType", "soilCondition", "climateContext", "recommendations"],
         },
       },
     });
