@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
-import { RefreshCw, X, Camera as CameraIcon } from 'lucide-react';
+import { RefreshCw, X, Camera as CameraIcon, AlertCircle } from 'lucide-react';
 
 interface CameraCaptureProps {
   onCapture: (imageBase64: string) => void;
@@ -9,74 +9,88 @@ interface CameraCaptureProps {
 export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onClose }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [stream, setStream] = useState<MediaStream | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('environment');
   const [error, setError] = useState<string | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
 
+  const stopCamera = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+  }, []);
+
   const startCamera = useCallback(async () => {
     setIsInitializing(true);
+    setError(null);
+    stopCamera();
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setError("Your browser doesn't support camera access or you're not on a secure (HTTPS) connection.");
+      setIsInitializing(false);
+      return;
+    }
+
     try {
-      if (stream) {
-        stream.getTracks().forEach(track => track.stop());
-      }
-      
       const constraints: MediaStreamConstraints = {
         video: { 
           facingMode: { ideal: facingMode },
-          // Using slightly lower ideal resolution for broader device compatibility
           width: { ideal: 1280 },
           height: { ideal: 720 }
         }
       };
 
       const newStream = await navigator.mediaDevices.getUserMedia(constraints);
-      
-      setStream(newStream);
+      streamRef.current = newStream;
+
       if (videoRef.current) {
         videoRef.current.srcObject = newStream;
-        // Ensure the video plays
-        await videoRef.current.play().catch(e => console.error("Auto-play failed:", e));
+        // On mobile, play() must be handled carefully
+        try {
+          await videoRef.current.play();
+        } catch (playErr) {
+          console.error("Video play failed:", playErr);
+          // If auto-play fails, we might need a user gesture, 
+          // but since this is inside a component mounted via click, it usually works.
+        }
       }
-      setError(null);
     } catch (err: any) {
       console.error("Error accessing camera:", err);
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-        setError("Camera access denied. Please enable camera permissions in your browser settings.");
+        setError("Camera permission was denied. Please allow camera access in your browser settings and try again.");
+      } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+        setError("No camera found on this device.");
       } else {
-        setError("Could not access the back camera. Please try refreshing or checking your hardware.");
+        setError("Could not start the camera. Please ensure no other app is using it.");
       }
     } finally {
       setIsInitializing(false);
     }
-  }, [facingMode]);
+  }, [facingMode, stopCamera]);
 
   useEffect(() => {
     startCamera();
-    return () => {
-      if (stream) {
-        stream.getTracks().forEach(track => track.stop());
-      }
-    };
-  }, [startCamera]);
+    return () => stopCamera();
+  }, [startCamera, stopCamera]);
 
   const handleCapture = () => {
     if (videoRef.current && canvasRef.current) {
       const video = videoRef.current;
       const canvas = canvasRef.current;
       
-      // Sync canvas dimensions with actual video feed dimensions
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
       
       const ctx = canvas.getContext('2d');
       if (ctx) {
-        // Handle potential mirroring if using front camera (optional, but good for UX)
         if (facingMode === 'user') {
           ctx.translate(canvas.width, 0);
           ctx.scale(-1, 1);
         }
-        
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
         const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
         const base64 = dataUrl.split(',')[1];
@@ -100,14 +114,15 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onClose
         )}
 
         {error ? (
-          <div className="text-white p-6 text-center max-w-xs">
-            <div className="bg-red-500/20 p-4 rounded-2xl mb-4">
-              <CameraIcon size={32} className="mx-auto mb-2 text-red-400" />
-              <p className="text-sm">{error}</p>
+          <div className="text-white p-6 text-center max-w-sm">
+            <div className="bg-red-500/10 border border-red-500/30 p-6 rounded-3xl mb-6">
+              <AlertCircle size={40} className="mx-auto mb-4 text-red-400" />
+              <h4 className="text-lg font-bold mb-2">Camera Error</h4>
+              <p className="text-sm text-red-100/70">{error}</p>
             </div>
             <button 
-              onClick={() => onClose()}
-              className="px-6 py-2 bg-white text-black rounded-xl font-bold"
+              onClick={onClose}
+              className="px-8 py-3 bg-white text-black rounded-2xl font-bold shadow-lg active:scale-95 transition"
             >
               Go Back
             </button>
@@ -118,37 +133,37 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onClose
             autoPlay 
             playsInline 
             muted 
-            className={`w-full h-full object-cover transition-opacity duration-300 ${isInitializing ? 'opacity-0' : 'opacity-100'}`}
+            className={`w-full h-full object-cover transition-opacity duration-500 ${isInitializing ? 'opacity-0' : 'opacity-100'}`}
           />
         )}
         
         <button 
           onClick={onClose}
-          className="absolute top-4 right-4 p-3 bg-black/40 backdrop-blur-md text-white rounded-full hover:bg-black/60 transition"
+          className="absolute top-6 right-6 p-3 bg-black/40 backdrop-blur-md text-white rounded-full hover:bg-black/60 transition active:scale-90"
         >
           <X size={24} />
         </button>
       </div>
 
-      <div className="h-32 bg-zinc-950 flex items-center justify-around px-8 pb-8 pt-4">
+      <div className="h-40 bg-zinc-950 flex items-center justify-around px-10 pb-10 pt-4">
         <button 
           onClick={toggleCamera}
-          disabled={isInitializing}
-          className="p-4 bg-zinc-800/80 backdrop-blur-sm rounded-full text-white active:scale-90 transition disabled:opacity-50"
+          disabled={isInitializing || !!error}
+          className="p-4 bg-zinc-800/80 backdrop-blur-sm rounded-full text-white active:scale-90 transition disabled:opacity-30"
           title="Switch Camera"
         >
-          <RefreshCw size={24} />
+          <RefreshCw size={28} />
         </button>
         
         <button 
           onClick={handleCapture}
           disabled={isInitializing || !!error}
-          className="w-20 h-20 rounded-full border-4 border-white bg-white/10 flex items-center justify-center active:scale-90 transition disabled:opacity-50 group"
+          className="w-24 h-24 rounded-full border-4 border-white bg-white/10 flex items-center justify-center active:scale-90 transition disabled:opacity-30 group shadow-2xl"
         >
-          <div className="w-16 h-16 bg-white rounded-full group-hover:scale-95 transition-transform shadow-lg" />
+          <div className="w-20 h-20 bg-white rounded-full group-hover:scale-95 transition-transform" />
         </button>
         
-        <div className="w-14" /> {/* Visual Balance */}
+        <div className="w-16" /> {/* Spacer for UI balance */}
       </div>
 
       <canvas ref={canvasRef} className="hidden" />
